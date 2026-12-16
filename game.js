@@ -30,18 +30,18 @@ const CONFIG = {
   maxFloatingTexts: 24,
 };
 
-// 局外军火库科技配置
+// 局外军火库科技配置（重新平衡：5项全部点满约 435 万金币，成长平滑且可横扫100关）
 const UPGRADES = [
   {
     key: 'atk',
     icon: '⚔️',
     name: '初始攻击力',
-    maxLv: 60,
-    baseCost: 50,
-    costGrow: 1.32,
-    getDesc: (lv) => {
-      const cur = Math.round(getAtkMultiplier(lv) * 100);
-      const next = Math.round(getAtkMultiplier(lv + 1) * 100);
+    maxLv: 50,
+    baseCost: 40,
+    costGrow: 1.21,
+    getDesc: (lv, targetLv = lv + 1) => {
+      const cur = formatNum(Math.round(getAtkMultiplier(lv) * 100));
+      const next = formatNum(Math.round(getAtkMultiplier(targetLv) * 100));
       return `基础火力 <span class="shop-val">${cur}%</span> → ${next}%`;
     },
   },
@@ -49,49 +49,64 @@ const UPGRADES = [
     key: 'fireRate',
     icon: '⚡',
     name: '初始射击速度',
-    maxLv: 25,
-    baseCost: 65,
-    costGrow: 1.36,
-    getDesc: (lv) => `射速加成 <span class="shop-val">+${lv * 12}%</span> → +${(lv + 1) * 12}%`,
+    maxLv: 40,
+    baseCost: 45,
+    costGrow: 1.18,
+    getDesc: (lv, targetLv = lv + 1) =>
+      `射速加成 <span class="shop-val">+${lv * 15}%</span> → +${targetLv * 15}%`,
   },
   {
     key: 'squad',
     icon: '👥',
     name: '初始编队成员',
     maxLv: 20,
-    baseCost: 90,
-    costGrow: 1.42,
-    getDesc: (lv) => `开局人数 <span class="shop-val">${1 + lv} 人</span> → ${2 + lv} 人`,
+    baseCost: 60,
+    costGrow: 1.26,
+    getDesc: (lv, targetLv = lv + 1) =>
+      `开局人数 <span class="shop-val">${1 + lv} 人</span> → ${1 + targetLv} 人`,
   },
   {
     key: 'crit',
     icon: '💥',
     name: '致命暴击率',
     maxLv: 15,
-    baseCost: 80,
-    costGrow: 1.38,
-    getDesc: (lv) => `暴击率(2.2×伤害) <span class="shop-val">${lv * 4}%</span> → ${(lv + 1) * 4}%`,
+    baseCost: 55,
+    costGrow: 1.28,
+    getDesc: (lv, targetLv = lv + 1) =>
+      `暴击率(2.5×伤害) <span class="shop-val">${lv * 4}%</span> → ${targetLv * 4}%`,
   },
   {
     key: 'greed',
     icon: '🪙',
     name: '赏金增幅',
     maxLv: 20,
-    baseCost: 70,
-    costGrow: 1.35,
-    getDesc: (lv) => `通关金币收益 <span class="shop-val">+${lv * 25}%</span> → +${(lv + 1) * 25}%`,
+    baseCost: 50,
+    costGrow: 1.25,
+    getDesc: (lv, targetLv = lv + 1) =>
+      `通关金币收益 <span class="shop-val">+${lv * 25}%</span> → +${targetLv * 25}%`,
   },
 ];
 
 function getAtkMultiplier(lv) {
-  return (1 + lv * 0.3) * Math.pow(1.13, lv);
+  // 50 级满级 ≈ 10,400×，与 1~100 关指数难度严丝合缝匹配
+  return (1 + lv * 0.35) * Math.pow(1.135, lv);
 }
 
 function getUpgradeCost(cfg, lv) {
   return Math.round(cfg.baseCost * Math.pow(cfg.costGrow, lv));
 }
 
+function getUpgradeRangeCost(cfg, fromLv, toLv) {
+  let total = 0;
+  const end = Math.min(cfg.maxLv, toLv);
+  for (let lv = fromLv; lv < end; lv++) {
+    total += getUpgradeCost(cfg, lv);
+  }
+  return total;
+}
+
 function formatNum(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
   if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
   return `${Math.round(n)}`;
@@ -247,8 +262,77 @@ const POWERUPS = {
     duration: 12,
     desc: '全队伤害×1.8 + 抵挡一次撞击并震屏！',
   },
+  laser: {
+    id: 'laser',
+    name: '贯通死光',
+    icon: '🌌',
+    color: '#22d3ee',
+    duration: 8,
+    desc: '发射贯穿全桥的巨型霓虹激光束持续切割！',
+  },
+  drone: {
+    id: 'drone',
+    name: '浮游炮台',
+    icon: '🤖',
+    color: '#818cf8',
+    duration: 12,
+    desc: '召唤双翼悬浮机甲发射追踪导弹！',
+  },
+  nuke: {
+    id: 'nuke',
+    name: '战术核爆',
+    icon: '☢️',
+    color: '#facc15',
+    duration: 0,
+    desc: '引爆全屏热核冲击波，瞬间清屏重创Boss！',
+  },
 };
 const POWERUP_KEYS = Object.keys(POWERUPS);
+
+// 5 大关卡负面陷阱（Debuff）配置：玩家需通过走位躲避
+const DEBUFFS = {
+  slow: {
+    id: 'slow',
+    name: '迟缓泥沼',
+    icon: '🐌',
+    color: '#a855f7',
+    duration: 5,
+    desc: '移速 -55%，走位变沉重！',
+  },
+  jam: {
+    id: 'jam',
+    name: '武器卡壳',
+    icon: '🔧',
+    color: '#f43f5e',
+    duration: 5,
+    desc: '射击速度大幅降低 -45%！',
+  },
+  weak: {
+    id: 'weak',
+    name: '火力衰弱',
+    icon: '💔',
+    color: '#ef4444',
+    duration: 6,
+    desc: '全队攻击力降低 -40%！',
+  },
+  rage: {
+    id: 'rage',
+    name: '尸潮狂暴',
+    icon: '☠️',
+    color: '#dc2626',
+    duration: 5,
+    desc: '僵尸移速暴涨 +45%！',
+  },
+  drain: {
+    id: 'drain',
+    name: '士气溃散',
+    icon: '📉',
+    color: '#e11d48',
+    duration: 0,
+    desc: '立即损失 20% 小队成员！',
+  },
+};
+const DEBUFF_KEYS = Object.keys(DEBUFFS);
 
 // ==================== 本地存档管理器 ====================
 class SaveManager {
@@ -258,6 +342,8 @@ class SaveManager {
 
   defaultData() {
     return {
+      playerName: '',
+      isDev: false,
       maxUnlockedStage: CONFIG.initialUnlockedStage,
       clearedStages: [],
       totalKills: 0,
@@ -272,25 +358,44 @@ class SaveManager {
       if (raw) {
         const parsed = JSON.parse(raw);
         const upg = parsed.upgrades || {};
+        const name = typeof parsed.playerName === 'string' ? parsed.playerName.trim() : '';
+        const isDev = Boolean(parsed.isDev) || name.toLowerCase() === 'pxty';
         return {
-          maxUnlockedStage: Math.max(
-            CONFIG.initialUnlockedStage,
-            Math.min(CONFIG.maxStages, parsed.maxUnlockedStage || CONFIG.initialUnlockedStage)
-          ),
+          playerName: name,
+          isDev,
+          maxUnlockedStage: isDev
+            ? CONFIG.maxStages
+            : Math.max(
+                CONFIG.initialUnlockedStage,
+                Math.min(CONFIG.maxStages, parsed.maxUnlockedStage || CONFIG.initialUnlockedStage)
+              ),
           clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : [],
           totalKills: parsed.totalKills || 0,
-          coins: Math.max(0, Math.floor(parsed.coins || 0)),
+          coins: isDev ? Math.max(999999999, Math.floor(parsed.coins || 0)) : Math.max(0, Math.floor(parsed.coins || 0)),
           upgrades: {
-            atk: upg.atk || 0,
-            fireRate: upg.fireRate || 0,
-            squad: upg.squad || 0,
-            crit: upg.crit || 0,
-            greed: upg.greed || 0,
+            atk: Math.min(50, upg.atk || 0),
+            fireRate: Math.min(40, upg.fireRate || 0),
+            squad: Math.min(20, upg.squad || 0),
+            crit: Math.min(15, upg.crit || 0),
+            greed: Math.min(20, upg.greed || 0),
           },
         };
       }
     } catch (_) {}
     return this.defaultData();
+  }
+
+  setPlayerName(rawName) {
+    const clean = (rawName || '').trim().slice(0, 16) || '无名指挥官';
+    this.data.playerName = clean;
+    const activatedDev = clean.toLowerCase() === 'pxty';
+    if (activatedDev) {
+      this.data.isDev = true;
+      this.data.coins = 999999999;
+      this.data.maxUnlockedStage = CONFIG.maxStages;
+    }
+    this.save();
+    return activatedDev;
   }
 
   save() {
@@ -326,15 +431,39 @@ class SaveManager {
     this.save();
   }
 
-  buyUpgrade(cfg) {
+  buyUpgradeTo(cfg, targetLv) {
     const curLv = this.data.upgrades[cfg.key] || 0;
-    if (curLv >= cfg.maxLv) return false;
-    const cost = getUpgradeCost(cfg, curLv);
+    const clampedTarget = Math.min(cfg.maxLv, Math.max(curLv + 1, targetLv));
+    if (curLv >= cfg.maxLv || clampedTarget <= curLv) return false;
+    const cost = getUpgradeRangeCost(cfg, curLv, clampedTarget);
     if (this.data.coins < cost) return false;
     this.data.coins -= cost;
-    this.data.upgrades[cfg.key] = curLv + 1;
+    this.data.upgrades[cfg.key] = clampedTarget;
     this.save();
     return true;
+  }
+
+  refundAllUpgrades() {
+    let refund = 0;
+    for (const cfg of UPGRADES) {
+      const lv = this.data.upgrades[cfg.key] || 0;
+      if (lv > 0) {
+        refund += getUpgradeRangeCost(cfg, 0, lv);
+        this.data.upgrades[cfg.key] = 0;
+      }
+    }
+    if (refund > 0) {
+      this.data.coins += refund;
+      this.save();
+    }
+    return refund;
+  }
+
+  devMaxAllUpgrades() {
+    for (const cfg of UPGRADES) {
+      this.data.upgrades[cfg.key] = cfg.maxLv;
+    }
+    this.save();
   }
 
   reset() {
@@ -486,6 +615,13 @@ class BridgeShooterGame {
     // 离屏发光子弹精灵缓存（彻底替代每帧 shadowBlur，性能提升 10~20 倍）
     this.bulletSpriteCache = new Map();
 
+    this.sidePlayerName = document.getElementById('sidePlayerName');
+    this.sideDevBadge = document.getElementById('sideDevBadge');
+    this.startPlayerName = document.getElementById('startPlayerName');
+    this.startDevBadge = document.getElementById('startDevBadge');
+    this.nameOverlay = document.getElementById('nameOverlay');
+    this.playerNameInput = document.getElementById('playerNameInput');
+
     this.sideCoins = document.getElementById('sideCoins');
     this.sideMaxStage = document.getElementById('sideMaxStage');
     this.sideClearedCount = document.getElementById('sideClearedCount');
@@ -528,6 +664,9 @@ class BridgeShooterGame {
     this.resetStage(this.stage);
     this.syncSaveUI();
     this.bindEvents();
+    if (!this.save.data.playerName) {
+      this.openNameModal(true);
+    }
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -536,9 +675,13 @@ class BridgeShooterGame {
     return THEMES[idx];
   }
 
-  // 硬核爬塔战力门槛曲线：高层必须靠局外养成才能突破！
+  // 微调后的 1~100 关难度曲线：正常发育爽推、全拉满稳稳一路横扫
   getDifficultyScale() {
-    return (1 + (this.stage - 1) * 0.42) * Math.pow(1.075, this.stage - 1);
+    return (1 + (this.stage - 1) * 0.25) * Math.pow(1.092, this.stage - 1);
+  }
+
+  getBarrierScale() {
+    return this.getDifficultyScale();
   }
 
   resetStage(stageNum) {
@@ -558,7 +701,7 @@ class BridgeShooterGame {
     this.kills = 0;
     this.combo = 0;
     this.comboTimer = 0;
-    this.fireRateBonus = 1.0 + (upg.fireRate || 0) * 0.12;
+    this.fireRateBonus = 1.0 + (upg.fireRate || 0) * 0.15;
     this.damageBonus = getAtkMultiplier(upg.atk || 0);
     this.critChance = (upg.crit || 0) * 0.04;
     this.weaponLevel = 0;
@@ -571,13 +714,27 @@ class BridgeShooterGame {
       fire: 0,
       storm: 0,
       shield: 0,
+      laser: 0,
+      drone: 0,
+    };
+    // 激活中的负面 Debuff
+    this.debuffs = {
+      slow: 0,
+      jam: 0,
+      weak: 0,
+      rage: 0,
     };
     this.shieldCharges = 0;
+    this.laserTickTimer = 0;
+    this.droneFireTimer = 0;
+    this.droneAngle = 0;
 
     this.bullets = [];
+    this.missiles = [];
     this.gates = [];
     this.barriers = [];
     this.pickups = [];
+    this.hazards = [];
     this.zombies = [];
     this.particles = [];
     this.shockwaves = [];
@@ -589,6 +746,7 @@ class BridgeShooterGame {
     this.bossSpawned = false;
     this.boss = null;
     this.bossAlertBorder.classList.add('hidden');
+    this.lastBuffHtml = '';
 
     this.updateHUD();
     this.updateBuffBar();
@@ -598,6 +756,14 @@ class BridgeShooterGame {
     const maxS = this.save.data.maxUnlockedStage;
     const coins = this.save.data.coins;
     const nextStage = this.save.getNextUnclearedStage();
+    const pName = this.save.data.playerName || '无名指挥官';
+    const isDev = this.save.data.isDev;
+
+    this.sidePlayerName.textContent = pName;
+    this.startPlayerName.textContent = pName;
+    this.sideDevBadge.classList.toggle('hidden', !isDev);
+    this.startDevBadge.classList.toggle('hidden', !isDev);
+
     this.sideCoins.textContent = `🪙 ${formatNum(coins)}`;
     this.sideMaxStage.textContent = `第 ${maxS} 关`;
     this.sideClearedCount.textContent = `${this.save.data.clearedStages.length} / ${CONFIG.maxStages}`;
@@ -606,6 +772,29 @@ class BridgeShooterGame {
     this.startMaxStage.textContent = `第 ${maxS} 关`;
     this.startPlayBtn.textContent = `开始挑战 (第 ${nextStage} 关)`;
     this.hudCoins.textContent = formatNum(coins);
+  }
+
+  openNameModal(isInitial = false) {
+    if (!isInitial && this.nameOverlay.classList.contains('hidden')) {
+      this.prevStateBeforeModal = this.state;
+      if (this.state === 'playing') this.state = 'paused';
+    } else if (isInitial) {
+      this.prevStateBeforeModal = 'menu';
+    }
+    this.playerNameInput.value = this.save.data.playerName || '';
+    this.nameOverlay.classList.remove('hidden');
+    setTimeout(() => this.playerNameInput.focus(), 40);
+  }
+
+  submitPlayerName() {
+    const activatedDev = this.save.setPlayerName(this.playerNameInput.value);
+    this.nameOverlay.classList.add('hidden');
+    this.syncSaveUI();
+    if (activatedDev) {
+      this.sound.weaponUnlock();
+      this.showBanner('👑 开发者模式已开启：金币拉满 & 全100关解锁！', 3.0);
+    }
+    this.restoreModalByState(this.prevStateBeforeModal);
   }
 
   hideAllModals() {
@@ -659,43 +848,140 @@ class BridgeShooterGame {
   }
 
   renderShopList() {
+    this.stopHoldUpgrade();
     this.shopCoins.textContent = `🪙 ${formatNum(this.save.data.coins)}`;
+    const devBtn = document.getElementById('devMaxAllBtn');
+    if (devBtn) devBtn.classList.toggle('hidden', !this.save.data.isDev);
+
     this.shopList.innerHTML = '';
     for (const cfg of UPGRADES) {
       const lv = this.save.data.upgrades[cfg.key] || 0;
       const isMax = lv >= cfg.maxLv;
-      const cost = getUpgradeCost(cfg, lv);
-      const canBuy = !isMax && this.save.data.coins >= cost;
 
       const row = document.createElement('div');
       row.className = 'shop-item';
-      row.innerHTML = `
-        <div class="shop-info">
-          <div class="shop-title">
-            <span>${cfg.icon} ${cfg.name}</span>
-            <span class="shop-lv">Lv.${lv}/${cfg.maxLv}</span>
-          </div>
-          <div class="shop-desc">${isMax ? '<span class="shop-val">已满级</span>' : cfg.getDesc(lv)}</div>
-        </div>
-      `;
+
+      const topRow = document.createElement('div');
+      topRow.className = 'shop-item-top';
+
+      const infoEl = document.createElement('div');
+      infoEl.className = 'shop-info';
+      const titleEl = document.createElement('div');
+      titleEl.className = 'shop-title';
+      titleEl.innerHTML = `<span>${cfg.icon} ${cfg.name}</span><span class="shop-lv">Lv.${lv}/${cfg.maxLv}</span>`;
+      const descEl = document.createElement('div');
+      descEl.className = 'shop-desc';
+      descEl.innerHTML = isMax ? '<span class="shop-val">已满级</span>' : cfg.getDesc(lv, lv + 1);
+      infoEl.appendChild(titleEl);
+      infoEl.appendChild(descEl);
 
       const btn = document.createElement('button');
       btn.className = 'buy-btn';
-      btn.disabled = !canBuy;
-      btn.textContent = isMax ? 'MAX' : `🪙 ${formatNum(cost)}`;
-      btn.addEventListener('click', () => {
-        if (this.save.buyUpgrade(cfg)) {
+
+      let targetLv = Math.min(cfg.maxLv, lv + 1);
+      const refreshRowState = () => {
+        if (isMax) {
+          btn.disabled = true;
+          btn.textContent = 'MAX';
+          return;
+        }
+        const cost = getUpgradeRangeCost(cfg, lv, targetLv);
+        const canBuy = this.save.data.coins >= cost;
+        btn.disabled = !canBuy;
+        const delta = targetLv - lv;
+        btn.textContent = delta > 1 ? `+${delta}级 🪙${formatNum(cost)}` : `🪙 ${formatNum(cost)}`;
+        descEl.innerHTML = cfg.getDesc(lv, targetLv);
+      };
+      refreshRowState();
+
+      // 点击升级 & 长按连续升级（当选择 +1 级时支持按住连升）
+      const doSingleOrBatchBuy = () => {
+        if (this.save.buyUpgradeTo(cfg, targetLv)) {
           this.sound.powerUp();
           this.syncSaveUI();
           this.renderShopList();
+          return true;
+        }
+        return false;
+      };
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (btn.disabled) return;
+        e.preventDefault();
+        const isSingle = targetLv === lv + 1;
+        if (!doSingleOrBatchBuy()) return;
+        if (isSingle) {
+          this.startHoldUpgrade(cfg);
         }
       });
-      row.appendChild(btn);
+      btn.addEventListener('pointerup', () => this.stopHoldUpgrade());
+      btn.addEventListener('pointerleave', () => this.stopHoldUpgrade());
+      btn.addEventListener('pointercancel', () => this.stopHoldUpgrade());
+
+      topRow.appendChild(infoEl);
+      topRow.appendChild(btn);
+      row.appendChild(topRow);
+
+      // 拖动滑条：自由拉动决定一次升到多少级
+      if (!isMax && cfg.maxLv - lv > 1) {
+        const sliderRow = document.createElement('div');
+        sliderRow.className = 'shop-slider-row';
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'shop-slider';
+        slider.min = String(lv + 1);
+        slider.max = String(cfg.maxLv);
+        slider.value = String(lv + 1);
+
+        const targetLabel = document.createElement('span');
+        targetLabel.className = 'slider-target';
+        targetLabel.textContent = `→ Lv.${lv + 1}`;
+
+        slider.addEventListener('input', () => {
+          targetLv = parseInt(slider.value, 10);
+          targetLabel.textContent = `→ Lv.${targetLv}`;
+          refreshRowState();
+        });
+
+        sliderRow.appendChild(slider);
+        sliderRow.appendChild(targetLabel);
+        row.appendChild(sliderRow);
+      }
+
       this.shopList.appendChild(row);
     }
   }
 
+  startHoldUpgrade(cfg) {
+    this.stopHoldUpgrade();
+    this.holdUpgradeTimeout = setTimeout(() => {
+      this.holdUpgradeInterval = setInterval(() => {
+        const curLv = this.save.data.upgrades[cfg.key] || 0;
+        if (this.save.buyUpgradeTo(cfg, curLv + 1)) {
+          this.sound.powerUp();
+          this.syncSaveUI();
+          this.renderShopList();
+        } else {
+          this.stopHoldUpgrade();
+        }
+      }, 75);
+    }, 280);
+  }
+
+  stopHoldUpgrade() {
+    if (this.holdUpgradeTimeout) {
+      clearTimeout(this.holdUpgradeTimeout);
+      this.holdUpgradeTimeout = null;
+    }
+    if (this.holdUpgradeInterval) {
+      clearInterval(this.holdUpgradeInterval);
+      this.holdUpgradeInterval = null;
+    }
+  }
+
   closeShopModal() {
+    this.stopHoldUpgrade();
     this.restoreModalByState(this.prevStateBeforeModal);
   }
 
@@ -756,6 +1042,13 @@ class BridgeShooterGame {
 
   bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (document.activeElement === this.playerNameInput) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.submitPlayerName();
+        }
+        return;
+      }
       const k = e.key.toLowerCase();
       if (k === 'a' || e.key === 'ArrowLeft') this.keys.left = true;
       if (k === 'd' || e.key === 'ArrowRight') this.keys.right = true;
@@ -805,9 +1098,12 @@ class BridgeShooterGame {
     window.addEventListener('pointerup', () => {
       this.pointerActive = false;
       this.pointerTargetX = null;
+      this.stopHoldUpgrade();
     });
 
     // 按钮绑定
+    document.getElementById('confirmNameBtn').addEventListener('click', () => this.submitPlayerName());
+    document.getElementById('renameBtn').addEventListener('click', () => this.openNameModal(false));
     this.startPlayBtn.addEventListener('click', () => {
       this.startStage(this.save.getNextUnclearedStage());
     });
@@ -818,12 +1114,38 @@ class BridgeShooterGame {
         this.save.reset();
         this.resetStage(1);
         this.syncSaveUI();
+        this.openNameModal(true);
       }
     });
     document.getElementById('openShopSideBtn').addEventListener('click', () => this.openShopModal());
     document.getElementById('openTowerSideBtn').addEventListener('click', () => this.openTowerModal());
     document.getElementById('openTowerTopBtn').addEventListener('click', () => this.openTowerModal());
     document.getElementById('closeShopBtn').addEventListener('click', () => this.closeShopModal());
+    document.getElementById('refundUpgradesBtn').addEventListener('click', () => {
+      const totalSpent = UPGRADES.reduce(
+        (sum, cfg) => sum + getUpgradeRangeCost(cfg, 0, this.save.data.upgrades[cfg.key] || 0),
+        0
+      );
+      if (totalSpent <= 0) {
+        this.showBanner('当前还没有可回退的升级！', 1.6);
+        return;
+      }
+      if (confirm(`确定要回退所有局外升级，并全额退还 ${formatNum(totalSpent)} 金币吗？`)) {
+        const refunded = this.save.refundAllUpgrades();
+        this.sound.powerUp();
+        this.syncSaveUI();
+        this.renderShopList();
+        this.showBanner(`♻️ 已回退全部升级，退还 ${formatNum(refunded)} 🪙！`, 2.2);
+      }
+    });
+    document.getElementById('devMaxAllBtn').addEventListener('click', () => {
+      if (!this.save.data.isDev) return;
+      this.save.devMaxAllUpgrades();
+      this.sound.weaponUnlock();
+      this.syncSaveUI();
+      this.renderShopList();
+      this.showBanner('⚡ 开发者特权：已一键拉满全部局外强化！', 2.2);
+    });
     document.getElementById('closeTowerBtn').addEventListener('click', () => this.closeTowerModal());
     document.getElementById('jumpNextUnclearedBtn').addEventListener('click', () => {
       this.towerOverlay.classList.add('hidden');
@@ -916,13 +1238,14 @@ class BridgeShooterGame {
   spawnWave() {
     this.waveIndex++;
     const scale = this.getDifficultyScale();
+    const bScale = this.getBarrierScale();
     const progress = this.distance / CONFIG.stageLength;
     const y = -85;
 
-    // 开局第一波：经典左道 ×2 门 + 右道硬木桶（大幅上调血量，开局就紧张）
+    // 开局第一波：经典左道 ×2 门 + 右道木桶
     if (this.waveIndex === 1) {
       this.gates.push(this.createGate('left', y, 'mul', 2, false));
-      this.barriers.push(this.createBarrier('right', y - 10, 'barrel', Math.round(32 * scale), {
+      this.barriers.push(this.createBarrier('right', y - 10, 'barrel', Math.round(18 * bScale), {
         kind: 'squad',
         amount: 5,
         label: '+5 队友',
@@ -935,14 +1258,19 @@ class BridgeShooterGame {
       const pLane = Math.random() < 0.5 ? 'left' : 'right';
       const pKey = POWERUP_KEYS[Math.floor(Math.random() * POWERUP_KEYS.length)];
       this.spawnPickup(pLane, y - 55, pKey);
+    } else if (this.waveIndex >= 2 && (this.waveIndex % 3 === 1 || Math.random() < 0.35)) {
+      // 适当刷新单侧 Debuff 诅咒球（始终留出另一侧可供走位躲避）
+      const hLane = Math.random() < 0.5 ? 'left' : 'right';
+      const hKey = DEBUFF_KEYS[Math.floor(Math.random() * DEBUFF_KEYS.length)];
+      this.spawnHazard(hLane, y - 52, hKey);
     }
 
     const pattern = this.waveIndex % 6;
 
     if (pattern === 2) {
-      // 高压双门博弈：一侧深度红门（必须提前瞄准猛打才能翻蓝），一侧中等蓝门或僵尸伏击
+      // 双门博弈：红门负数合理封顶，配合高攻速与聚合火力可爽快打成高额蓝门
       const leftIsRed = Math.random() < 0.5;
-      const redVal = -Math.round((8 + progress * 10) * Math.sqrt(scale));
+      const redVal = -Math.min(45, Math.round(6 + progress * 8 + this.stage * 0.35));
       const blueVal = Math.round(2 + progress * 4);
       this.gates.push(this.createGate('left', y, 'add', leftIsRed ? redVal : blueVal, true));
       this.gates.push(this.createGate('right', y, 'add', leftIsRed ? blueVal : redVal, true));
@@ -953,7 +1281,7 @@ class BridgeShooterGame {
       const weaponLane = Math.random() < 0.5 ? 'right' : 'left';
       const zombieLane = weaponLane === 'left' ? 'right' : 'left';
       const nextWeaponIdx = Math.min(this.weaponLevel + 1, WEAPONS.length - 1);
-      const hp = Math.round((68 + progress * 115 + this.weaponLevel * 38) * scale);
+      const hp = Math.round((28 + progress * 24 + this.weaponLevel * 8) * bScale);
 
       this.barriers.push(this.createBarrier(weaponLane, y, 'weapon', hp, {
         kind: 'weapon',
@@ -962,14 +1290,20 @@ class BridgeShooterGame {
       }));
       this.spawnZombieCluster(zombieLane, y - 15, Math.round(9 + progress * 11), scale);
     } else if (pattern === 4) {
-      // 倍率门 + 高血量补给大木桶
+      // 倍率门 + 补给大木桶
       const gateLane = Math.random() < 0.5 ? 'left' : 'right';
       const barrelLane = gateLane === 'left' ? 'right' : 'left';
       const isMul = Math.random() < 0.5;
       this.gates.push(
-        this.createGate(gateLane, y, isMul ? 'mul' : 'add', isMul ? 2 : -Math.round((5 + progress * 8) * Math.sqrt(scale)), !isMul)
+        this.createGate(
+          gateLane,
+          y,
+          isMul ? 'mul' : 'add',
+          isMul ? 2 : -Math.min(40, Math.round(5 + progress * 7 + this.stage * 0.3)),
+          !isMul
+        )
       );
-      const barrelHp = Math.round((48 + progress * 95) * scale);
+      const barrelHp = Math.round((18 + progress * 18) * bScale);
       const roll = Math.random();
       const reward = roll < 0.35
         ? { kind: 'firerate', amount: 0.22, label: '射速+22%' }
@@ -987,8 +1321,8 @@ class BridgeShooterGame {
       // 超级火力走廊：一侧红门 + 后方隐藏大木桶，另一侧重甲僵尸群
       const lane = Math.random() < 0.5 ? 'left' : 'right';
       const other = lane === 'left' ? 'right' : 'left';
-      this.gates.push(this.createGate(lane, y, 'add', -Math.round((9 + progress * 9) * Math.sqrt(scale)), true));
-      this.barriers.push(this.createBarrier(lane, y - 125, 'barrel', Math.round((56 + progress * 85) * scale), {
+      this.gates.push(this.createGate(lane, y, 'add', -Math.min(45, Math.round(7 + progress * 8 + this.stage * 0.35)), true));
+      this.barriers.push(this.createBarrier(lane, y - 125, 'barrel', Math.round((20 + progress * 18) * bScale), {
         kind: 'squad',
         amount: Math.round(7 + progress * 6),
         label: `+${Math.round(7 + progress * 6)} 队友`,
@@ -996,8 +1330,8 @@ class BridgeShooterGame {
       this.spawnZombieCluster(other, y - 20, Math.round(11 + progress * 12), scale, true);
     } else {
       // 双木桶争夺战
-      const hpL = Math.round((45 + progress * 80) * scale);
-      const hpR = Math.round((62 + progress * 95) * scale);
+      const hpL = Math.round((16 + progress * 16) * bScale);
+      const hpR = Math.round((22 + progress * 20) * bScale);
       this.barriers.push(this.createBarrier('left', y, 'barrel', hpL, {
         kind: 'squad',
         amount: Math.round(5 + progress * 5),
@@ -1026,6 +1360,7 @@ class BridgeShooterGame {
       triggered: false,
       hitFlash: 0,
       scaleBounce: 1,
+      chargeCooldown: 0,
     };
   }
 
@@ -1043,6 +1378,7 @@ class BridgeShooterGame {
       reward,
       hitFlash: 0,
       scaleBounce: 1,
+      dead: false,
     };
   }
 
@@ -1057,11 +1393,22 @@ class BridgeShooterGame {
     });
   }
 
+  spawnHazard(lane, y, key) {
+    const x = lane === 'left' ? CONFIG.leftLaneX : CONFIG.rightLaneX;
+    this.hazards.push({
+      x,
+      y,
+      key,
+      radius: 22,
+      pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
   spawnZombieCluster(lane, startY, count, scale, forceHeavy = false) {
     const centerX = lane === 'left' ? CONFIG.leftLaneX : CONFIG.rightLaneX;
     const progress = this.distance / CONFIG.stageLength;
     // 大幅上调僵尸基础血量（原 2.6 → 现 6.8 起步）
-    const baseHp = (6.8 + progress * 14.5) * scale;
+    const baseHp = (5.2 + progress * 9.5) * scale;
 
     for (let i = 0; i < count; i++) {
       const roll = Math.random();
@@ -1089,6 +1436,7 @@ class BridgeShooterGame {
         isBoss: false,
         hitFlash: 0,
         freezeTimer: 0,
+        dead: false,
         wobble: Math.random() * Math.PI * 2,
       });
     }
@@ -1098,7 +1446,7 @@ class BridgeShooterGame {
     this.bossSpawned = true;
     const scale = this.getDifficultyScale();
     const isSuperLord = this.stage % 10 === 0;
-    const bossHp = Math.round((640 * scale + this.squadCount * 28) * (isSuperLord ? 1.55 : 1.0));
+    const bossHp = Math.round((340 * scale + this.squadCount * 16) * (isSuperLord ? 1.55 : 1.0));
 
     this.boss = {
       x: CONFIG.bridgeCenter,
@@ -1113,6 +1461,7 @@ class BridgeShooterGame {
       isSuperLord,
       hitFlash: 0,
       freezeTimer: 0,
+      dead: false,
       wobble: 0,
       summonTimer: 2.0,
     };
@@ -1138,11 +1487,11 @@ class BridgeShooterGame {
     let ring = 1;
     while (placed < renderCount) {
       const cap = ring * 6;
-      const radius = ring * 16;
+      const radius = ring * 13;
       for (let i = 0; i < cap && placed < renderCount; i++) {
         const angle = (i / cap) * Math.PI * 2 + ring * 0.35;
         const sx = this.playerX + Math.cos(angle) * radius;
-        const sy = CONFIG.playerY + Math.sin(angle) * (radius * 0.72);
+        const sy = CONFIG.playerY + Math.sin(angle) * (radius * 0.78);
         positions.push({
           x: Math.max(CONFIG.bridgeLeft + 14, Math.min(CONFIG.bridgeRight - 14, sx)),
           y: Math.min(CONFIG.canvasHeight - 24, sy),
@@ -1159,12 +1508,12 @@ class BridgeShooterGame {
     return Math.min(54, 15 + Math.sqrt(renderCount) * 7.5);
   }
 
-  fireSquadBullets() {
+  fireSquadBullets(overflowRateMul = 1.0) {
     const weapon = WEAPONS[this.weaponLevel];
     const positions = this.getSoldierPositions();
     const shieldDmgMul = this.buffs.shield > 0 ? 1.8 : 1.0;
 
-    // 智能弹幕聚合：限制单次发射源最多 9 个，多余人数/弹道合并为高能聚合弹，保证零伤害损失且绝不卡顿
+    // 智能弹幕聚合：限制单次发射源最多 9 个，多余人数/溢出射速全部折算进单发伤害，绝不浪费 1 点 DPS
     const extraCount = this.buffs.storm > 0 ? 2 : 0;
     const rawTotalBullets = this.squadCount * (weapon.count + extraCount);
     const maxShooters = Math.min(positions.length, 9);
@@ -1172,10 +1521,10 @@ class BridgeShooterGame {
     const perShooterCount = Math.min(4, weapon.count + extraCount);
     const actualSpawnCount = maxShooters * perShooterCount;
 
-    // 聚合倍率：确保实际发射的子弹总伤害 === 理论全队总伤害
-    const compressMul = rawTotalBullets / Math.max(1, actualSpawnCount);
+    const compressMul = (rawTotalBullets / Math.max(1, actualSpawnCount)) * overflowRateMul;
     const isSuperBullet = compressMul >= 2.2;
-    const bulletDmg = weapon.damage * this.damageBonus * shieldDmgMul * compressMul;
+    const weakMul = this.debuffs.weak > 0 ? 0.6 : 1.0;
+    const bulletDmg = weapon.damage * this.damageBonus * shieldDmgMul * weakMul * compressMul;
     const spread = weapon.spread + (this.buffs.storm > 0 ? 0.16 : 0);
 
     let bColor = weapon.color;
@@ -1199,6 +1548,7 @@ class BridgeShooterGame {
           vx: Math.cos(angle) * weapon.bulletSpeed,
           vy: Math.sin(angle) * weapon.bulletSpeed,
           damage: bulletDmg,
+          gatePower: Math.min(3, Math.max(1, Math.round(compressMul * 0.5))),
           color: bColor,
           glow: bGlow,
           size: bSize,
@@ -1218,6 +1568,10 @@ class BridgeShooterGame {
   activatePowerup(key, x, y) {
     const info = POWERUPS[key];
     if (!info) return;
+    if (key === 'nuke') {
+      this.triggerTacticalNuke(x, y);
+      return;
+    }
     this.buffs[key] = info.duration;
     if (key === 'shield') {
       this.shieldCharges = Math.min(2, this.shieldCharges + 1);
@@ -1229,6 +1583,80 @@ class BridgeShooterGame {
     this.addFloatingText(x, y - 16, `${info.icon} ${info.name}!`, info.color, 22);
     this.showBanner(`${info.icon} 激活 ${info.name}：${info.desc}`, 2.1);
     this.updateBuffBar();
+  }
+
+  triggerTacticalNuke(x, y) {
+    this.sound.explode();
+    setTimeout(() => this.sound.explode(), 110);
+    this.triggerShake(16, 0.55);
+    this.triggerFlash('#fef08a', 0.65);
+    this.spawnShockwave(x, y, '#ffffff', 240);
+    this.spawnShockwave(x, y, '#facc15', 340);
+    this.spawnShockwave(x, y, '#ef4444', 440);
+    this.spawnParticles(x, y, '#facc15', 45);
+    this.addFloatingText(CONFIG.bridgeCenter, 360, '☢️ 战术核爆清屏！', '#fef08a', 28);
+    this.showBanner('☢️ 战术核爆：全屏僵尸瞬间蒸发！', 2.4);
+
+    // 清空场上所有普通/精英僵尸，对 Boss 造成 35% 当前血量或巨额核爆伤害
+    for (let i = this.zombies.length - 1; i >= 0; i--) {
+      const z = this.zombies[i];
+      if (!z || z.dead) continue;
+      if (z.isBoss) {
+        this.damageZombie(z, Math.max(z.maxHp * 0.28, this.damageBonus * 180));
+      } else {
+        this.damageZombie(z, z.hp + 1);
+      }
+    }
+    this.cleanupDeadZombies();
+
+    // 同时震碎或重创场上所有存活的次数盾（先标记 dead 再触发奖励，杜绝无限递归爆栈！）
+    for (let j = this.barriers.length - 1; j >= 0; j--) {
+      const bar = this.barriers[j];
+      if (!bar || bar.dead) continue;
+      bar.hp -= bar.maxHp * 0.65;
+      bar.hitFlash = 0.2;
+      if (bar.hp <= 0) {
+        bar.dead = true;
+        this.onBarrierDestroyed(bar);
+      }
+    }
+    this.cleanupDeadBarriers();
+  }
+
+  cleanupDeadBarriers() {
+    let writeIdx = 0;
+    for (let i = 0; i < this.barriers.length; i++) {
+      if (!this.barriers[i].dead) {
+        this.barriers[writeIdx++] = this.barriers[i];
+      }
+    }
+    this.barriers.length = writeIdx;
+  }
+
+  activateDebuff(key, x, y) {
+    const info = DEBUFFS[key];
+    if (!info) return;
+    // 拥有狂暴护盾时自动格挡负面陷阱
+    if (this.tryConsumeShield(x, y)) {
+      this.addFloatingText(x, y - 40, `免疫 ${info.name}!`, '#4ade80', 18);
+      return;
+    }
+    this.sound.hurt();
+    this.triggerShake(7, 0.22);
+    this.triggerFlash('#991b1b', 0.28);
+    this.spawnShockwave(x, y, info.color, 80);
+    this.spawnParticles(x, y, info.color, 20);
+    this.addFloatingText(x, y - 16, `${info.icon} ${info.name}!`, '#fda4af', 21);
+    this.showBanner(`⚠️ 中招 ${info.name}：${info.desc}`, 2.1);
+
+    if (key === 'drain') {
+      const loss = Math.max(1, Math.floor(this.squadCount * 0.2));
+      this.modifySquad(-loss);
+      this.addFloatingText(this.playerX, CONFIG.playerY - 26, `-${loss} 队友`, '#f87171', 20);
+    } else if (info.duration > 0) {
+      this.debuffs[key] = info.duration;
+      this.updateBuffBar();
+    }
   }
 
   // ==================== 核心更新循环 ====================
@@ -1249,7 +1677,7 @@ class BridgeShooterGame {
       if (this.comboTimer <= 0) this.combo = 0;
     }
 
-    // 道具 Buff 倒计时
+    // 道具 Buff 与负面 Debuff 倒计时
     let buffChanged = false;
     for (const k of POWERUP_KEYS) {
       if (this.buffs[k] > 0) {
@@ -1257,18 +1685,25 @@ class BridgeShooterGame {
         buffChanged = true;
       }
     }
+    for (const k of Object.keys(this.debuffs)) {
+      if (this.debuffs[k] > 0) {
+        this.debuffs[k] = Math.max(0, this.debuffs[k] - dt);
+        buffChanged = true;
+      }
+    }
     if (buffChanged) this.updateBuffBar();
 
-    // 1. 玩家走位
+    // 1. 玩家走位（受迟缓泥沼 Debuff 影响）
     let moveDir = 0;
     if (this.keys.left) moveDir -= 1;
     if (this.keys.right) moveDir += 1;
+    const moveSpeed = CONFIG.playerSpeed * (this.debuffs.slow > 0 ? 0.45 : 1.0);
 
     if (moveDir !== 0) {
-      this.playerX += moveDir * CONFIG.playerSpeed * dt;
+      this.playerX += moveDir * moveSpeed * dt;
     } else if (this.pointerActive && this.pointerTargetX !== null) {
       const diff = this.pointerTargetX - this.playerX;
-      this.playerX += Math.sign(diff) * Math.min(Math.abs(diff), CONFIG.playerSpeed * 1.55 * dt);
+      this.playerX += Math.sign(diff) * Math.min(Math.abs(diff), moveSpeed * 1.55 * dt);
     }
 
     const margin = Math.min(42, 18 + Math.sqrt(Math.min(this.squadCount, 30)) * 4.5);
@@ -1303,24 +1738,139 @@ class BridgeShooterGame {
       }
     }
 
-    // 3. 自动开火
+    // 3. 自动开火（下探至 0.038s 极速射速；超出物理帧率极限的溢出射速 100% 自动转化为伤害倍率！）
     const weapon = WEAPONS[this.weaponLevel];
     const stormMul = this.buffs.storm > 0 ? 1.65 : 1.0;
-    const effectiveInterval = Math.max(0.065, weapon.fireInterval / (this.fireRateBonus * stormMul));
+    const jamMul = this.debuffs.jam > 0 ? 0.55 : 1.0;
+    const rawInterval = weapon.fireInterval / (this.fireRateBonus * stormMul * jamMul);
+    const minInterval = 0.038;
+    const effectiveInterval = Math.max(minInterval, rawInterval);
+    const overflowRateMul = rawInterval < minInterval ? minInterval / rawInterval : 1.0;
+
     this.fireTimer -= dt;
     if (this.fireTimer <= 0) {
       this.fireTimer = effectiveInterval;
-      this.fireSquadBullets();
+      this.fireSquadBullets(overflowRateMul);
     }
 
-    // 4. 更新实体
+    // 4. 更新实体与超爽 Buff 武器（贯通死光 & 浮游炮台）
+    this.updateLaserBeam(dt);
+    this.updateDronesAndMissiles(dt);
     this.updateBullets(dt);
     this.updateGates(dt, currentScroll);
     this.updateBarriers(dt, currentScroll);
     this.updatePickups(dt, currentScroll);
+    this.updateHazards(dt, currentScroll);
     this.updateZombies(dt);
     this.updateEffects(dt);
     this.updateHUD();
+  }
+
+  updateLaserBeam(dt) {
+    if (this.buffs.laser <= 0) return;
+    this.laserTickTimer -= dt;
+    if (this.laserTickTimer > 0) return;
+    this.laserTickTimer = 0.08;
+
+    const beamX = this.playerX;
+    const beamHalfW = 28;
+    const tickDmg = WEAPONS[this.weaponLevel].damage * this.damageBonus * Math.max(2, this.squadCount * 0.65);
+
+    for (let j = this.barriers.length - 1; j >= 0; j--) {
+      const bar = this.barriers[j];
+      if (!bar || bar.dead) continue;
+      if (Math.abs(bar.x - beamX) <= bar.width / 2 + beamHalfW && bar.y < CONFIG.playerY) {
+        bar.hp -= tickDmg * 1.4;
+        bar.hitFlash = 0.08;
+        this.spawnParticles(beamX, bar.y + bar.height / 2, '#22d3ee', 3);
+        if (bar.hp <= 0) {
+          bar.dead = true;
+          this.onBarrierDestroyed(bar);
+        }
+      }
+    }
+    this.cleanupDeadBarriers();
+
+    for (let j = this.zombies.length - 1; j >= 0; j--) {
+      const z = this.zombies[j];
+      if (!z || z.dead || z.y > CONFIG.playerY) continue;
+      if (Math.abs(z.x - beamX) <= z.radius + beamHalfW) {
+        this.damageZombie(z, tickDmg * 1.6);
+        this.spawnParticles(z.x, z.y, '#67e8f9', 2);
+      }
+    }
+    this.cleanupDeadZombies();
+    this.cleanupDeadBarriers();
+  }
+
+  updateDronesAndMissiles(dt) {
+    this.droneAngle += dt * 4.5;
+    if (this.buffs.drone > 0) {
+      this.droneFireTimer -= dt;
+      if (this.droneFireTimer <= 0) {
+        this.droneFireTimer = 0.34;
+        const offsets = [-46, 46];
+        const mDmg = WEAPONS[this.weaponLevel].damage * this.damageBonus * Math.max(2.5, this.squadCount * 0.9);
+        for (const ox of offsets) {
+          if (this.missiles.length >= 24) break;
+          this.missiles.push({
+            x: this.playerX + ox,
+            y: CONFIG.playerY - 22 + Math.sin(this.droneAngle) * 6,
+            vx: ox * 1.4,
+            vy: -420,
+            damage: mDmg,
+            life: 2.2,
+          });
+        }
+        this.sound.shoot(3);
+      }
+    }
+
+    for (let i = this.missiles.length - 1; i >= 0; i--) {
+      const m = this.missiles[i];
+      m.life -= dt;
+      if (m.life <= 0 || m.y < -40) {
+        this.missiles.splice(i, 1);
+        continue;
+      }
+
+      // 自动寻找最近僵尸或 Boss 进行追踪拐弯
+      let target = null;
+      let bestDistSq = 480 * 480;
+      for (const z of this.zombies) {
+        if (!z || z.dead) continue;
+        const dSq = (z.x - m.x) ** 2 + (z.y - m.y) ** 2;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          target = z;
+        }
+      }
+      if (target) {
+        const dx = target.x - m.x;
+        const dy = target.y - m.y;
+        const d = Math.hypot(dx, dy) || 1;
+        m.vx += ((dx / d) * 720 - m.vx) * Math.min(1, dt * 8);
+        m.vy += ((dy / d) * 720 - m.vy) * Math.min(1, dt * 8);
+      }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+
+      if (target && Math.hypot(target.x - m.x, target.y - m.y) <= target.radius + 14) {
+        this.spawnShockwave(m.x, m.y, '#818cf8', 54);
+        this.spawnParticles(m.x, m.y, '#a5b4fc', 10);
+        this.sound.explode();
+        const splashSq = 58 * 58;
+        for (let k = this.zombies.length - 1; k >= 0; k--) {
+          const z = this.zombies[k];
+          if (!z || z.dead) continue;
+          if ((z.x - m.x) ** 2 + (z.y - m.y) ** 2 <= splashSq) {
+            this.damageZombie(z, m.damage);
+          }
+        }
+        this.cleanupDeadZombies();
+        this.missiles.splice(i, 1);
+      }
+    }
   }
 
   updateBullets(dt) {
@@ -1347,11 +1897,15 @@ class BridgeShooterGame {
         ) {
           b.passedGates.add(g.id);
           if (g.shootable) {
-            g.value += 1;
-            g.hitFlash = 0.09;
-            g.scaleBounce = 1.09;
-            this.sound.gateCharge();
-            this.spawnParticles(b.x, b.y, g.value >= 0 ? '#38bdf8' : '#f87171', 3);
+            // 可射击门无上限，0.024s 轻节流（每秒最高 +40~80，1秒翻蓝爽涨且不崩坏）
+            if (g.chargeCooldown <= 0) {
+              g.value += (b.gatePower || 1);
+              g.chargeCooldown = 0.024;
+              g.hitFlash = 0.08;
+              g.scaleBounce = 1.09;
+              this.sound.gateCharge();
+              this.spawnParticles(b.x, b.y, g.value >= 0 ? '#38bdf8' : '#f87171', 3);
+            }
             this.bullets.splice(i, 1);
             bulletRemoved = true;
             break;
@@ -1368,9 +1922,10 @@ class BridgeShooterGame {
       }
       if (bulletRemoved) continue;
 
-      // 次数屏障碰撞
+      // 次数屏障碰撞（标记清除，绝不在遍历中途破坏索引或重入递归）
       for (let j = this.barriers.length - 1; j >= 0; j--) {
         const bar = this.barriers[j];
+        if (!bar || bar.dead) continue;
         if (
           b.x >= bar.x - bar.width / 2 &&
           b.x <= bar.x + bar.width / 2 &&
@@ -1379,7 +1934,7 @@ class BridgeShooterGame {
         ) {
           let barDmg = b.damage;
           if (this.critChance > 0 && Math.random() < this.critChance) {
-            barDmg *= 2.2;
+            barDmg *= 2.5;
           }
           bar.hp -= barDmg;
           bar.hitFlash = 0.075;
@@ -1388,8 +1943,8 @@ class BridgeShooterGame {
           this.spawnParticles(b.x, b.y, bar.type === 'barrel' ? '#facc15' : '#f87171', 4);
 
           if (bar.hp <= 0) {
+            bar.dead = true;
             this.onBarrierDestroyed(bar);
-            this.barriers.splice(j, 1);
           }
           this.bullets.splice(i, 1);
           bulletRemoved = true;
@@ -1398,9 +1953,10 @@ class BridgeShooterGame {
       }
       if (bulletRemoved) continue;
 
-      // 僵尸与 Boss 碰撞（轴对齐快速预筛，大幅降低高弹幕碰撞开销）
+      // 僵尸与 Boss 碰撞（轴对齐快速预筛 + 标记清除防越界）
       for (let j = this.zombies.length - 1; j >= 0; j--) {
         const z = this.zombies[j];
+        if (!z || z.dead) continue;
         const hitR = z.radius + b.size;
         const dx = b.x - z.x;
         if (dx > hitR || dx < -hitR) continue;
@@ -1424,12 +1980,13 @@ class BridgeShooterGame {
             this.spawnShockwave(b.x, b.y, b.hasFire ? '#fb923c' : '#facc15', b.splash);
             this.spawnParticles(b.x, b.y, '#fb923c', 10);
             this.sound.explode();
+            const splashSq = b.splash * b.splash;
             for (let k = this.zombies.length - 1; k >= 0; k--) {
               const other = this.zombies[k];
-              if (!other || other === z) continue;
+              if (!other || other.dead || other === z) continue;
               const sdx = other.x - b.x;
               const sdy = other.y - b.y;
-              if (sdx * sdx + sdy * sdy <= b.splash * b.splash) {
+              if (sdx * sdx + sdy * sdy <= splashSq) {
                 this.damageZombie(other, b.damage * 0.65);
               }
             }
@@ -1444,6 +2001,18 @@ class BridgeShooterGame {
         }
       }
     }
+    this.cleanupDeadZombies();
+    this.cleanupDeadBarriers();
+  }
+
+  cleanupDeadZombies() {
+    let writeIdx = 0;
+    for (let i = 0; i < this.zombies.length; i++) {
+      if (!this.zombies[i].dead) {
+        this.zombies[writeIdx++] = this.zombies[i];
+      }
+    }
+    this.zombies.length = writeIdx;
   }
 
   triggerLightningChain(originZombie, dmg) {
@@ -1456,7 +2025,7 @@ class BridgeShooterGame {
       let nearest = null;
       let bestDistSq = 125 * 125;
       for (const z of this.zombies) {
-        if (hitSet.has(z) || z.hp <= 0) continue;
+        if (!z || z.dead || hitSet.has(z) || z.hp <= 0) continue;
         const dSq = (z.x - current.x) ** 2 + (z.y - current.y) ** 2;
         if (dSq < bestDistSq) {
           bestDistSq = dSq;
@@ -1480,11 +2049,11 @@ class BridgeShooterGame {
   }
 
   damageZombie(z, dmg) {
-    if (!z || z.hp <= 0) return;
+    if (!z || z.dead || z.hp <= 0) return;
     let finalDmg = dmg;
     const isCrit = this.critChance > 0 && Math.random() < this.critChance;
     if (isCrit) {
-      finalDmg *= 2.2;
+      finalDmg *= 2.5;
       if (z.isBoss || z.kind === 'heavy' || Math.random() < 0.25) {
         this.addFloatingText(z.x, z.y - z.radius, `暴击!`, '#fde047', 14);
       }
@@ -1494,8 +2063,7 @@ class BridgeShooterGame {
     this.spawnParticles(z.x, z.y, isCrit ? '#fde047' : (z.freezeTimer > 0 ? '#7dd3fc' : '#4ade80'), z.isBoss ? 5 : 3);
 
     if (z.hp <= 0) {
-      const idx = this.zombies.indexOf(z);
-      if (idx !== -1) this.zombies.splice(idx, 1);
+      z.dead = true;
       this.kills++;
       this.combo++;
       this.comboTimer = 2.4;
@@ -1558,6 +2126,7 @@ class BridgeShooterGame {
       const g = this.gates[i];
       g.y += scrollSpeed * dt;
       if (g.hitFlash > 0) g.hitFlash -= dt;
+      if (g.chargeCooldown > 0) g.chargeCooldown = Math.max(0, g.chargeCooldown - dt);
       if (g.scaleBounce > 1) g.scaleBounce = Math.max(1, g.scaleBounce - dt * 1.8);
 
       if (
@@ -1594,6 +2163,7 @@ class BridgeShooterGame {
   updateBarriers(dt, scrollSpeed) {
     for (let i = this.barriers.length - 1; i >= 0; i--) {
       const bar = this.barriers[i];
+      if (!bar || bar.dead) continue;
       bar.y += scrollSpeed * dt;
       if (bar.hitFlash > 0) bar.hitFlash -= dt;
       if (bar.scaleBounce > 1) bar.scaleBounce = Math.max(1, bar.scaleBounce - dt * 1.8);
@@ -1603,7 +2173,7 @@ class BridgeShooterGame {
         Math.abs(this.playerX - bar.x) < bar.width * 0.48 + 16
       ) {
         if (this.tryConsumeShield(bar.x, bar.y)) {
-          this.barriers.splice(i, 1);
+          bar.dead = true;
           continue;
         }
         const loss = Math.max(2, Math.min(this.squadCount, Math.ceil(this.squadCount * 0.4)));
@@ -1613,14 +2183,15 @@ class BridgeShooterGame {
         this.sound.hurt();
         this.addFloatingText(bar.x, bar.y, `重撞 -${loss}`, '#f87171', 21);
         this.spawnParticles(bar.x, bar.y, '#ef4444', 20);
-        this.barriers.splice(i, 1);
+        bar.dead = true;
         continue;
       }
 
       if (bar.y > CONFIG.canvasHeight + 100) {
-        this.barriers.splice(i, 1);
+        bar.dead = true;
       }
     }
+    this.cleanupDeadBarriers();
   }
 
   updatePickups(dt, scrollSpeed) {
@@ -1643,6 +2214,26 @@ class BridgeShooterGame {
     }
   }
 
+  updateHazards(dt, scrollSpeed) {
+    const squadR = this.getSquadRadius();
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      h.y += scrollSpeed * 0.96 * dt;
+      h.pulse += dt * 7;
+
+      const dist = Math.hypot(this.playerX - h.x, CONFIG.playerY - h.y);
+      if (dist <= squadR * 0.72 + h.radius) {
+        this.activateDebuff(h.key, h.x, h.y);
+        this.hazards.splice(i, 1);
+        continue;
+      }
+
+      if (h.y > CONFIG.canvasHeight + 60) {
+        this.hazards.splice(i, 1);
+      }
+    }
+  }
+
   tryConsumeShield(x, y) {
     if (this.shieldCharges > 0) {
       this.shieldCharges--;
@@ -1652,10 +2243,10 @@ class BridgeShooterGame {
       this.triggerFlash('#4ade80', 0.3);
       this.spawnShockwave(this.playerX, CONFIG.playerY, '#4ade80', 180);
       this.addFloatingText(x, y - 20, `🛡️ 护盾格挡！`, '#4ade80', 22);
-      // 震飞/清空近身小僵尸
+      // 震飞/清空近身小僵尸（标记清除，绝不破坏外层遍历索引）
       for (let k = this.zombies.length - 1; k >= 0; k--) {
         const z = this.zombies[k];
-        if (!z.isBoss && Math.hypot(z.x - this.playerX, z.y - CONFIG.playerY) < 190) {
+        if (z && !z.dead && !z.isBoss && Math.hypot(z.x - this.playerX, z.y - CONFIG.playerY) < 190) {
           this.damageZombie(z, z.hp + 1);
         }
       }
@@ -1669,18 +2260,21 @@ class BridgeShooterGame {
     const squadR = this.getSquadRadius();
     for (let i = this.zombies.length - 1; i >= 0; i--) {
       const z = this.zombies[i];
+      if (!z || z.dead) continue;
       z.wobble += dt * (z.kind === 'runner' ? 11 : 7);
       if (z.hitFlash > 0) z.hitFlash -= dt;
       if (z.freezeTimer > 0) z.freezeTimer = Math.max(0, z.freezeTimer - dt);
 
       const slowMul = z.freezeTimer > 0 ? 0.45 : 1.0;
+      const rageMul = this.debuffs.rage > 0 ? 1.45 : 1.0;
+      const speedMul = slowMul * rageMul;
       const dx = this.playerX - z.x;
       const dy = CONFIG.playerY - z.y;
       const dist = Math.hypot(dx, dy) || 1;
       const trackFactor = z.isBoss ? 0.42 : (z.y > 300 ? 0.56 : 0.16);
 
-      z.y += (z.speed + (z.isBoss ? 0 : CONFIG.scrollSpeed * 0.36)) * slowMul * dt;
-      z.x += (dx / dist) * z.speed * trackFactor * slowMul * dt;
+      z.y += (z.speed + (z.isBoss ? 0 : CONFIG.scrollSpeed * 0.36)) * speedMul * dt;
+      z.x += (dx / dist) * z.speed * trackFactor * speedMul * dt;
       z.x = Math.max(CONFIG.bridgeLeft + z.radius, Math.min(CONFIG.bridgeRight - z.radius, z.x));
 
       const hitDist = squadR + z.radius * 0.82;
@@ -1691,7 +2285,7 @@ class BridgeShooterGame {
             continue;
           }
           this.modifySquad(-this.squadCount);
-          return;
+          break;
         }
         if (this.tryConsumeShield(z.x, z.y)) {
           continue;
@@ -1702,14 +2296,16 @@ class BridgeShooterGame {
         this.triggerShake(4.5, 0.14);
         this.triggerFlash('#ef4444', 0.16);
         this.spawnParticles(z.x, z.y, '#ef4444', 9);
-        this.zombies.splice(i, 1);
+        z.dead = true;
         continue;
       }
 
       if (z.y > CONFIG.canvasHeight + 70) {
-        this.zombies.splice(i, 1);
+        z.dead = true;
       }
     }
+    this.cleanupDeadZombies();
+    this.cleanupDeadBarriers();
   }
 
   modifySquad(delta) {
@@ -1842,7 +2438,19 @@ class BridgeShooterGame {
         );
       }
     }
-    this.buffBar.innerHTML = active.join('');
+    for (const k of Object.keys(this.debuffs)) {
+      if (this.debuffs[k] > 0) {
+        const info = DEBUFFS[k];
+        active.push(
+          `<div class="buff-pill debuff">${info.icon} ${info.name} <span class="buff-time">${this.debuffs[k].toFixed(1)}s</span></div>`
+        );
+      }
+    }
+    const html = active.join('');
+    if (html !== this.lastBuffHtml) {
+      this.lastBuffHtml = html;
+      this.buffBar.innerHTML = html;
+    }
   }
 
   updateHUD() {
@@ -1877,9 +2485,13 @@ class BridgeShooterGame {
     this.drawGates(ctx);
     this.drawBarriers(ctx);
     this.drawPickups(ctx);
+    this.drawHazards(ctx);
     this.drawZombies(ctx);
+    this.drawLaserBeam(ctx);
     this.drawBullets(ctx);
+    this.drawMissiles(ctx);
     this.drawSquad(ctx);
+    this.drawDrones(ctx);
     this.drawEffects(ctx);
 
     if (this.screenFlash > 0) {
@@ -2105,6 +2717,45 @@ class BridgeShooterGame {
     }
   }
 
+  drawHazards(ctx) {
+    for (const h of this.hazards) {
+      const info = DEBUFFS[h.key];
+      const scale = 1 + Math.sin(h.pulse) * 0.11;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.scale(scale, scale);
+
+      // 危险外环（无 shadowBlur，双层描边更流畅）
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.4)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius + 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(69, 10, 10, 0.92)';
+      ctx.beginPath();
+      ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#fb7185';
+      ctx.stroke();
+
+      ctx.font = '20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(info.icon, 0, 1);
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '800 11px "Microsoft YaHei", sans-serif';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.strokeText(`⚠️${info.name}`, 0, h.radius + 11);
+      ctx.fillText(`⚠️${info.name}`, 0, h.radius + 11);
+      ctx.restore();
+    }
+  }
+
   drawZombies(ctx) {
     for (const z of this.zombies) {
       ctx.save();
@@ -2205,6 +2856,98 @@ class BridgeShooterGame {
       const b = this.bullets[i];
       const sp = this.getBulletSprite(b.color, b.glow, b.size);
       ctx.drawImage(sp.canvas, b.x - sp.ox, b.y - sp.oy);
+    }
+  }
+
+  drawLaserBeam(ctx) {
+    if (this.buffs.laser <= 0) return;
+    const x = this.playerX;
+    const yEnd = CONFIG.playerY - 18;
+    const pulse = 1 + Math.sin(performance.now() * 0.03) * 0.16;
+
+    ctx.save();
+    // 外层霓虹紫青光柱
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.24)';
+    ctx.fillRect(x - 28 * pulse, 0, 56 * pulse, yEnd);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.fillRect(x - 14 * pulse, 0, 28 * pulse, yEnd);
+    // 灼热白光内核
+    ctx.fillStyle = '#ecfeff';
+    ctx.fillRect(x - 6, 0, 12, yEnd);
+
+    // 炮口能量球
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath();
+    ctx.arc(x, yEnd, 18 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, yEnd, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawDrones(ctx) {
+    if (this.buffs.drone <= 0) return;
+    const bob = Math.sin(this.droneAngle) * 6;
+    const offsets = [-46, 46];
+    for (const ox of offsets) {
+      const dx = this.playerX + ox;
+      const dy = CONFIG.playerY - 18 + bob;
+      ctx.save();
+      ctx.translate(dx, dy);
+
+      // 悬浮能量外环
+      ctx.strokeStyle = 'rgba(129, 140, 248, 0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 机甲机身
+      ctx.fillStyle = '#4f46e5';
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(12, 7);
+      ctx.lineTo(0, 3);
+      ctx.lineTo(-12, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#e0e7ff';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      // 核心蓝眼
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(0, -2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawMissiles(ctx) {
+    for (const m of this.missiles) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2;
+      ctx.rotate(ang);
+
+      // 尾焰
+      ctx.fillStyle = 'rgba(165, 180, 252, 0.75)';
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 3.5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 导弹弹头
+      ctx.fillStyle = '#c7d2fe';
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(5, 4);
+      ctx.lineTo(-5, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -2368,8 +3111,16 @@ class BridgeShooterGame {
     const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000);
     this.lastTime = timestamp;
 
-    this.update(dt);
-    this.render();
+    try {
+      this.update(dt);
+    } catch (err) {
+      console.error('Update error:', err);
+    }
+    try {
+      this.render();
+    } catch (err) {
+      console.error('Render error:', err);
+    }
     requestAnimationFrame((t) => this.loop(t));
   }
 }

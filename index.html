@@ -24,6 +24,14 @@
             <button id="openTowerSideBtn" class="mini-btn">🗼 选关</button>
           </div>
         </div>
+        <div class="player-bar">
+          <div class="player-name-wrap">
+            <span>👤</span>
+            <strong id="sidePlayerName">未命名指挥官</strong>
+            <span id="sideDevBadge" class="dev-badge hidden">DEV</span>
+          </div>
+          <button id="renameBtn" class="link-btn" title="修改用户名">改名</button>
+        </div>
         <div class="tower-stats">
           <div>
             <span>持有金币</span>
@@ -56,13 +64,13 @@
       </div>
 
       <div class="card">
-        <h2>战地子弹特效道具</h2>
+        <h2>战地神级 Buff 特效</h2>
         <ul class="tip-list">
-          <li><span class="dot ice"></span><strong>寒冰弹：</strong>命中冻结减速僵尸群。</li>
-          <li><span class="dot bolt"></span><strong>雷电链：</strong>命中弹射连锁闪电打击多目标。</li>
-          <li><span class="dot fire"></span><strong>爆裂火：</strong>子弹附带范围火焰爆炸冲击波。</li>
-          <li><span class="dot storm"></span><strong>弹幕风暴：</strong>短时间疯狂提升射速与散射弹道。</li>
-          <li><span class="dot shield"></span><strong>狂暴护盾：</strong>伤害翻倍并吸收一次撞击伤害。</li>
+          <li><span class="dot ice"></span><strong>寒冰 / 雷电 / 爆裂：</strong>冻结减速、连锁闪电、火焰爆炸。</li>
+          <li><span class="dot storm"></span><strong>弹幕风暴 / 狂暴护盾：</strong>极速散射、伤害翻倍与格挡震屏。</li>
+          <li><span class="dot laser"></span><strong>贯通死光：</strong>发射贯穿全桥的巨型霓虹激光束持续切割！</li>
+          <li><span class="dot drone"></span><strong>浮游炮台：</strong>召唤双翼悬浮机甲自动发射追踪导弹！</li>
+          <li><span class="dot nuke"></span><strong>战术核爆：</strong>多重核爆冲击波瞬间清屏并重创Boss！</li>
         </ul>
       </div>
     </aside>
@@ -106,11 +114,30 @@
         <!-- 居中提示横幅 -->
         <div id="bannerToast" class="banner-toast hidden"></div>
 
+        <!-- 首次进入输入用户名遮罩层 -->
+        <div id="nameOverlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div class="overlay-icon">🪪</div>
+            <h2>欢迎加入大桥突围</h2>
+            <p>请先输入你的指挥官代号，它将显示在你的战绩档案中。</p>
+            <div class="name-input-wrap">
+              <input id="playerNameInput" type="text" maxlength="16" placeholder="请输入用户名（最多16字）" autocomplete="off" />
+            </div>
+            <div class="btn-col">
+              <button id="confirmNameBtn" class="primary-btn">确认并进入游戏</button>
+            </div>
+          </div>
+        </div>
+
         <!-- 开始遮罩层 -->
         <div id="startOverlay" class="overlay">
           <div class="overlay-card">
             <div class="overlay-icon">🚀</div>
             <h2>大桥突围：百层爬塔</h2>
+            <div class="welcome-tag">
+              👤 指挥官：<strong id="startPlayerName">指挥官</strong>
+              <span id="startDevBadge" class="dev-badge hidden">👑 开发者模式</span>
+            </div>
             <p>
               <strong>1~50 关已直接开放</strong>，51~100 关需通关解锁！<br />
               高难度关卡存在战力门槛，通关赚取<span class="highlight">金币</span>进行局外强化，一路横扫百层！
@@ -135,7 +162,7 @@
             <div class="tower-modal-head">
               <div>
                 <h3>🔧 局外军火库强化</h3>
-                <span class="modal-sub">永久提升初始战力，突破高难关卡门槛</span>
+                <span class="modal-sub">支持拖动滑条批量升级，或长按按钮连续强化</span>
               </div>
               <button id="closeShopBtn" class="close-btn">✕</button>
             </div>
@@ -144,6 +171,10 @@
               <strong id="shopCoins">🪙 0</strong>
             </div>
             <div id="shopList" class="shop-list"></div>
+            <div class="shop-modal-foot">
+              <button id="refundUpgradesBtn" class="danger-btn small">♻️ 回退所有升级 (全额退币)</button>
+              <button id="devMaxAllBtn" class="gold-btn small hidden">⚡ 一键全满</button>
+            </div>
           </div>
         </div>
 
