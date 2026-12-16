@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>大桥突围：百层爬塔</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 左侧说明、金币与爬塔面板 -->
+    <aside class="side-panel">
+      <div class="brand">
+        <span class="badge">百层爬塔 · 养成版 v0.3</span>
+        <h1>大桥突围</h1>
+        <p class="subtitle">1-50关自由挑战 · 局外强化 · 冲刺100层</p>
+      </div>
+
+      <div class="card tower-summary">
+        <div class="tower-head">
+          <h2>🏆 档案与军资</h2>
+          <div class="mini-btn-group">
+            <button id="openShopSideBtn" class="mini-btn gold">🔧 升级</button>
+            <button id="openTowerSideBtn" class="mini-btn">🗼 选关</button>
+          </div>
+        </div>
+        <div class="tower-stats">
+          <div>
+            <span>持有金币</span>
+            <strong id="sideCoins" class="coin-text">🪙 0</strong>
+          </div>
+          <div>
+            <span>已解锁层数</span>
+            <strong id="sideMaxStage">第 50 关</strong>
+          </div>
+          <div>
+            <span>已通关层数</span>
+            <strong id="sideClearedCount">0 / 100</strong>
+          </div>
+          <div>
+            <span>累计击杀</span>
+            <strong id="sideTotalKills">0</strong>
+          </div>
+        </div>
+        <p class="save-hint">1~50关已全部开放，51~100关需通关解锁。高层存在硬核战力门槛，请通过刷关赚金币进行局外强化！</p>
+      </div>
+
+      <div class="card">
+        <h2>操作方式</h2>
+        <ul class="key-list">
+          <li><kbd>A</kbd> / <kbd>D</kbd> <span>左右走位（兼容 ← / → 或鼠标/触屏拖动）</span></li>
+          <li><kbd>空格</kbd> <span>暂停 / 继续</span></li>
+          <li><kbd>R</kbd> <span>快速重开当前关卡</span></li>
+          <li><kbd>M</kbd> <span>开关音效</span></li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>战地子弹特效道具</h2>
+        <ul class="tip-list">
+          <li><span class="dot ice"></span><strong>寒冰弹：</strong>命中冻结减速僵尸群。</li>
+          <li><span class="dot bolt"></span><strong>雷电链：</strong>命中弹射连锁闪电打击多目标。</li>
+          <li><span class="dot fire"></span><strong>爆裂火：</strong>子弹附带范围火焰爆炸冲击波。</li>
+          <li><span class="dot storm"></span><strong>弹幕风暴：</strong>短时间疯狂提升射速与散射弹道。</li>
+          <li><span class="dot shield"></span><strong>狂暴护盾：</strong>伤害翻倍并吸收一次撞击伤害。</li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- 中间竖屏游戏主舞台 -->
+    <main class="stage-wrap">
+      <div class="game-container">
+        <canvas id="gameCanvas" width="460" height="780"></canvas>
+
+        <!-- Boss 警告红光边 -->
+        <div id="bossAlertBorder" class="boss-alert-border hidden"></div>
+
+        <!-- 顶部 HUD -->
+        <div class="hud-top">
+          <button id="openTowerTopBtn" class="hud-pill clickable" title="点击切换已解锁关卡">
+            <span class="hud-label">第</span>
+            <span id="hudStage" class="hud-value">1</span>
+            <span class="hud-label">关 ▾</span>
+          </button>
+          <div class="progress-wrap">
+            <div class="progress-bar">
+              <div id="hudProgress" class="progress-fill"></div>
+            </div>
+            <span id="hudProgressText" class="progress-text">距离 Boss 100%</span>
+          </div>
+          <button id="muteBtn" class="icon-btn" title="开关音效 (M)">🔊</button>
+          <button id="menuBtn" class="icon-btn" title="游戏菜单 (Esc / 空格)">☰</button>
+        </div>
+
+        <!-- 次级状态栏 -->
+        <div class="hud-sub">
+          <div class="stat-chip">👥 <strong id="hudSquad">1</strong></div>
+          <div class="stat-chip">🔫 <strong id="hudWeapon">基础手枪</strong></div>
+          <div class="stat-chip">🔥 <strong id="hudCombo">0</strong></div>
+          <div class="stat-chip">🪙 <strong id="hudCoins">0</strong></div>
+        </div>
+
+        <!-- 当前激活的道具特效条 -->
+        <div id="buffBar" class="buff-bar"></div>
+
+        <!-- 居中提示横幅 -->
+        <div id="bannerToast" class="banner-toast hidden"></div>
+
+        <!-- 开始遮罩层 -->
+        <div id="startOverlay" class="overlay">
+          <div class="overlay-card">
+            <div class="overlay-icon">🚀</div>
+            <h2>大桥突围：百层爬塔</h2>
+            <p>
+              <strong>1~50 关已直接开放</strong>，51~100 关需通关解锁！<br />
+              高难度关卡存在战力门槛，通关赚取<span class="highlight">金币</span>进行局外强化，一路横扫百层！
+            </p>
+            <div class="start-progress-pill">
+              🪙 金币：<strong id="startCoins">0</strong> &nbsp;|&nbsp; 已解锁：<strong id="startMaxStage">第 50 关</strong>
+            </div>
+            <div class="btn-col">
+              <button id="startPlayBtn" class="primary-btn">开始第 1 关</button>
+              <div class="btn-row">
+                <button id="startShopBtn" class="gold-btn">🔧 局外升级</button>
+                <button id="startSelectBtn" class="secondary-btn">🗼 选择关卡</button>
+              </div>
+              <button id="startResetBtn" class="danger-btn small">🗑️ 重置存档</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 局外强化（军火库）弹窗 -->
+        <div id="shopOverlay" class="overlay hidden">
+          <div class="overlay-card shop-modal">
+            <div class="tower-modal-head">
+              <div>
+                <h3>🔧 局外军火库强化</h3>
+                <span class="modal-sub">永久提升初始战力，突破高难关卡门槛</span>
+              </div>
+              <button id="closeShopBtn" class="close-btn">✕</button>
+            </div>
+            <div class="shop-coin-banner">
+              <span>当前持有金币</span>
+              <strong id="shopCoins">🪙 0</strong>
+            </div>
+            <div id="shopList" class="shop-list"></div>
+          </div>
+        </div>
+
+        <!-- 爬塔 100 关选关面板 -->
+        <div id="towerOverlay" class="overlay hidden">
+          <div class="overlay-card tower-modal">
+            <div class="tower-modal-head">
+              <div>
+                <h3>🗼 百层爬塔选关</h3>
+                <span id="towerModalSub" class="modal-sub">1-50关自由挑战，51-100关通关解锁</span>
+              </div>
+              <button id="closeTowerBtn" class="close-btn">✕</button>
+            </div>
+            <div id="towerGrid" class="tower-grid"></div>
+            <div class="tower-modal-foot">
+              <button id="jumpNextUnclearedBtn" class="primary-btn small">挑战下一未通关</button>
+              <button id="resetSaveBtn" class="danger-btn small">重置存档</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 关卡内菜单（暂停）遮罩层 -->
+        <div id="pauseOverlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div class="overlay-icon">⚙️</div>
+            <h2>游戏菜单</h2>
+            <p>当前第 <strong id="pauseStageNum">1</strong> 关 · 游戏已暂停</p>
+            <div class="btn-col">
+              <button id="resumeBtn" class="primary-btn">▶️ 继续游戏</button>
+              <button id="pauseRestartBtn" class="secondary-btn">🔄 重新开始本关</button>
+              <div class="btn-row">
+                <button id="pauseShopBtn" class="gold-btn">🔧 局外升级</button>
+                <button id="pauseTowerBtn" class="secondary-btn">🗼 切换关卡</button>
+              </div>
+              <button id="pauseHomeBtn" class="danger-btn">🏠 返回主菜单</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结算遮罩层 -->
+        <div id="endOverlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div id="endIcon" class="overlay-icon">🏆</div>
+            <h2 id="endTitle">关卡突破！</h2>
+            <p id="endDesc">小队火力势不可挡！</p>
+            <div class="reward-banner">
+              <span>本局获得金币</span>
+              <strong id="resEarnedCoins">+0 🪙</strong>
+            </div>
+            <div class="result-stats">
+              <div><span>击杀僵尸</span><strong id="resKills">0</strong></div>
+              <div><span>最高人数</span><strong id="resMaxSquad">1</strong></div>
+              <div><span>最终武器</span><strong id="resWeapon">基础手枪</strong></div>
+            </div>
+            <div class="btn-col">
+              <button id="nextOrRetryBtn" class="primary-btn">下一关</button>
+              <button id="endShopBtn" class="gold-btn">🔧 用金币强化战力</button>
+              <div class="btn-row">
+                <button id="endRetryBtn" class="secondary-btn">再打本关</button>
+                <button id="endTowerBtn" class="secondary-btn">🗼 爬塔选关</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
